@@ -1,7 +1,9 @@
+from decimal import Decimal
 from django.db import models
 
 # Create your models here.
 
+from decimal import Decimal
 from django.db import models
 from django.conf import settings
 from products.models import Product
@@ -28,7 +30,7 @@ class Cart(models.Model):
     def total_price(self):
         return sum(
             (item.product.price * item.quantity for item in self.items.all()),
-            start=0
+            start=Decimal("0.00")
         )
 
 

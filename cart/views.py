@@ -68,7 +68,7 @@ class AddToCartView(APIView):
                 user=request.user
             )
 
-            cart_item = CartItem.objects.filter(
+            cart_item = CartItem.objects.select_for_update().filter(
                 cart=cart,
                 product=product
             ).first()

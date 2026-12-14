@@ -40,6 +40,16 @@ class CartItemSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    category = serializers.CharField(
+        source="product.category.name",
+        read_only=True
+    )
+
+    is_available = serializers.BooleanField(
+        source="product.is_available",
+        read_only=True
+    )
+
     class Meta:
         model = CartItem
         fields = [
@@ -48,7 +58,9 @@ class CartItemSerializer(serializers.ModelSerializer):
             "product_name",
             "product_price",
             "product_image",
+            "category",
             "stock",
+            "is_available",
             "quantity",
             "subtotal",
         ]
@@ -58,7 +70,9 @@ class CartItemSerializer(serializers.ModelSerializer):
             "product_name",
             "product_price",
             "product_image",
+            "category",
             "stock",
+            "is_available",
             "subtotal",
         ]
 

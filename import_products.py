@@ -48,8 +48,9 @@ for item in products:
         name=category_name
     )
 
-    # Read image path from JSON
-    image_path = item.get("image", "").lstrip("/\\")
+    # Read image path from JSON (supports singular 'image' or first item of 'images')
+    raw_images = item.get("images") or []
+    image_path = (item.get("image") or (raw_images[0] if raw_images else "")).lstrip("/\\")
 
     image_name = ""
 
@@ -83,8 +84,8 @@ for item in products:
             "description": description,
             "price": item["price"],
             "image": image_name,
-            "stock": 0,
-            "is_available": True,
+            "stock": item.get("stock", 10),
+            "is_available": item.get("available", True),
         }
     )
 

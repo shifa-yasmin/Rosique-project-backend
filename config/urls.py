@@ -23,6 +23,7 @@ urlpatterns = [
     ),
     path('api/', include('products.urls')),
     path('api/', include('cart.urls')),
+    path("api/", include("wishlist.urls")),
 
 ]
 
