@@ -12,20 +12,27 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 import environ
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+
+# Build paths
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Environment configuration
 env = environ.Env(
     DEBUG=(bool, False)
 )
+
+# Read .env file
 environ.Env.read_env(BASE_DIR / '.env')
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
+# Django settings
 SECRET_KEY = env('SECRET_KEY')
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env('DEBUG')
+
+# Razorpay credentials
+RAZORPAY_KEY_ID = env('RAZORPAY_KEY_ID').strip()
+RAZORPAY_KEY_SECRET = env('RAZORPAY_KEY_SECRET').strip()
+RAZORPAY_WEBHOOK_SECRET = env('RAZORPAY_WEBHOOK_SECRET', default='').strip()
+
 
 ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 
@@ -47,6 +54,7 @@ INSTALLED_APPS = [
     'products',
     'cart',
     'wishlist',
+    "orders",
 
 ]
 
