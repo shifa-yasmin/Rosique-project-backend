@@ -52,4 +52,5 @@ urlpatterns = [
         RazorpayWebhookView.as_view(),
         name='razorpay-webhook'
     ),
+    path('', OrderHistoryView.as_view(), name='order-history'),
 ]
