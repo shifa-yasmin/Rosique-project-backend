@@ -29,6 +29,7 @@ from .serializers import (
     AdminLogoutSerializer,
     AdminOrderSerializer,
     AdminOrderStatusUpdateSerializer,
+    AdminPaymentSerializer,
     AdminProductSerializer,
     AdminProfileSerializer,
     AdminStockUpdateSerializer,
@@ -699,5 +700,208 @@ class AdminInventoryListView(APIView):
                 'out_of_stock_alerts': AdminProductSerializer(
                     out_of_stock, many=True, context={'request': request}
                 ).data,
+            }
+        )
+
+
+# ==========================================
+# 8. ADMIN PAYMENT MANAGEMENT
+# ==========================================
+
+class AdminPaymentListView(generics.ListAPIView):
+    permission_classes = [IsAuthenticated, IsAdminOrStaff]
+    serializer_class = AdminPaymentSerializer
+    pagination_class = AdminPagination
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = [
+        'order__order_id',
+        'razorpay_order_id',
+        'razorpay_payment_id',
+        'order__full_name',
+        'order__email',
+        'order__user__username',
+    ]
+    ordering_fields = ['created_at', 'updated_at', 'amount', 'status']
+    ordering = ['-created_at']
+
+    def get_queryset(self):
+        qs = Payment.objects.select_related('order', 'order__user').all()
+        pay_status = self.request.query_params.get('status')
+        if pay_status:
+            qs = qs.filter(status__iexact=pay_status)
+        method = self.request.query_params.get('method')
+        if method:
+            qs = qs.filter(order__payment_method__iexact=method)
+        start_date = self.request.query_params.get('start_date')
+        if start_date:
+            qs = qs.filter(created_at__date__gte=start_date)
+        end_date = self.request.query_params.get('end_date')
+        if end_date:
+            qs = qs.filter(created_at__date__lte=end_date)
+        return qs
+
+
+class AdminPaymentDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrStaff]
+
+    def get(self, request, pk):
+        payment = get_object_or_404(
+            Payment.objects.select_related('order', 'order__user').prefetch_related('order__items'),
+            pk=pk,
+        )
+        return Response(
+            {
+                'success': True,
+                'payment': AdminPaymentSerializer(payment).data,
+                'order': AdminOrderSerializer(payment.order).data,
+            }
+        )
+
+
+class AdminPaymentAnalyticsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrStaff]
+
+    def get(self, request):
+        payments = Payment.objects.all()
+        total_amount = payments.aggregate(
+            total=Coalesce(Sum('amount'), Value(Decimal('0.00')))
+        )['total']
+        successful_qs = payments.filter(status='captured')
+        successful_revenue = successful_qs.aggregate(
+            total=Coalesce(Sum('amount'), Value(Decimal('0.00')))
+        )['total']
+
+        return Response(
+            {
+                'success': True,
+                'analytics': {
+                    'total_payments': payments.count(),
+                    'total_payment_amount': float(total_amount),
+                    'successful_payments': successful_qs.count(),
+                    'pending_payments': payments.filter(
+                        status__in=['created', 'authorized']
+                    ).count(),
+                    'failed_payments': payments.filter(status='failed').count(),
+                    'total_successful_revenue': float(successful_revenue),
+                },
+            }
+        )
+
+
+# ==========================================
+# 9. ADMIN REPORTS
+# ==========================================
+
+class AdminReportsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOrStaff]
+
+    def get(self, request):
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        orders_qs = Order.objects.select_related('user').prefetch_related('items').all()
+        if start_date:
+            orders_qs = orders_qs.filter(created_at__date__gte=start_date)
+        if end_date:
+            orders_qs = orders_qs.filter(created_at__date__lte=end_date)
+
+        paid_orders = orders_qs.filter(payment_status='paid').exclude(status='cancelled')
+        cancelled_orders = orders_qs.filter(status='cancelled')
+
+        revenue = paid_orders.aggregate(
+            total=Coalesce(Sum('total_amount'), Value(Decimal('0.00')))
+        )['total']
+        paid_count = paid_orders.count()
+        avg_order_value = float(revenue / paid_count) if paid_count > 0 else 0.0
+
+        daily_sales = [
+            {
+                'date': row['date'].isoformat() if row['date'] else '',
+                'revenue': float(row['revenue']),
+                'orders': row['orders'],
+            }
+            for row in paid_orders.annotate(date=TruncDate('created_at'))
+            .values('date')
+            .annotate(
+                revenue=Coalesce(Sum('total_amount'), Value(Decimal('0.00'))),
+                orders=Count('id'),
+            )
+            .order_by('date')
+        ]
+
+        monthly_sales = [
+            {
+                'month': row['month'].strftime('%Y-%m') if row['month'] else '',
+                'revenue': float(row['revenue']),
+                'orders': row['orders'],
+            }
+            for row in paid_orders.annotate(month=TruncMonth('created_at'))
+            .values('month')
+            .annotate(
+                revenue=Coalesce(Sum('total_amount'), Value(Decimal('0.00'))),
+                orders=Count('id'),
+            )
+            .order_by('month')
+        ]
+
+        cod_orders = orders_qs.exclude(status='cancelled').filter(payment_method='cod')
+        rzp_orders = orders_qs.exclude(status='cancelled').filter(payment_method='razorpay')
+
+        top_products = [
+            {
+                'product_id': row['product_id'],
+                'name': row['product_name'],
+                'quantity_sold': row['quantity_sold'],
+                'revenue': float(row['revenue']),
+            }
+            for row in OrderItem.objects.filter(order__in=paid_orders)
+            .values('product_id', 'product_name')
+            .annotate(
+                quantity_sold=Coalesce(Sum('quantity'), 0),
+                revenue=Coalesce(Sum('subtotal'), Value(Decimal('0.00'))),
+            )
+            .order_by('-revenue')[:10]
+        ]
+
+        products = Product.objects.all()
+        total_stock_units = products.aggregate(total=Coalesce(Sum('stock'), 0))['total']
+
+        customers = User.objects.filter(is_staff=False, is_superuser=False)
+        new_customers_qs = customers
+        if start_date:
+            new_customers_qs = new_customers_qs.filter(date_joined__date__gte=start_date)
+        if end_date:
+            new_customers_qs = new_customers_qs.filter(date_joined__date__lte=end_date)
+
+        return Response(
+            {
+                'success': True,
+                'sales_report': {
+                    'total_revenue': float(revenue),
+                    'total_orders': orders_qs.count(),
+                    'paid_orders': paid_count,
+                    'cancelled_orders': cancelled_orders.count(),
+                    'avg_order_value': round(avg_order_value, 2),
+                    'payment_split': {
+                        'razorpay_count': rzp_orders.count(),
+                        'cod_count': cod_orders.count(),
+                    },
+                    'daily_sales': daily_sales,
+                    'monthly_sales': monthly_sales,
+                },
+                'product_report': {
+                    'total_products': products.count(),
+                    'total_stock_units': total_stock_units,
+                    'low_stock_count': products.filter(
+                        stock__gt=0, stock__lte=LOW_STOCK_THRESHOLD
+                    ).count(),
+                    'out_of_stock_count': products.filter(stock=0).count(),
+                    'top_products': top_products,
+                },
+                'customer_report': {
+                    'total_customers': customers.count(),
+                    'active_customers': customers.filter(is_active=True).count(),
+                    'new_customers_in_range': new_customers_qs.count(),
+                },
             }
         )

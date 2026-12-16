@@ -1,13 +1,11 @@
 import os
 import re
-
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.tokens import RefreshToken
-
 from .models import UserProfile, Address
 
 INDIAN_PHONE_REGEX = re.compile(r'^(?:\+91|0)?[6-9]\d{9}$')
@@ -87,8 +85,6 @@ class EmailLoginSerializer(serializers.Serializer):
             'refresh': str(refresh),
             'access': str(refresh.access_token),
         }
-
-
 class UserProfileSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
     phone = serializers.SerializerMethodField()

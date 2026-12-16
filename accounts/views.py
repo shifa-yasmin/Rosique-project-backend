@@ -20,7 +20,6 @@ from .serializers import (
     ChangePasswordSerializer,
 )
 
-
 class RegisterView(APIView):
     permission_classes = [AllowAny]
 

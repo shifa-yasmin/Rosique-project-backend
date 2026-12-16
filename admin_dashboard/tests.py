@@ -162,3 +162,62 @@ class AdminDashboardTests(TestCase):
         self.assertEqual(schema.status_code, 200)
         docs = self.client.get('/api/docs/')
         self.assertEqual(docs.status_code, 200)
+
+    def test_admin_payments_and_reports_apis(self):
+        # Create a failed payment record that must NOT count toward successful revenue
+        failed_order = Order.objects.create(
+            user=self.customer,
+            full_name='Cust Test',
+            email='custtest@rosique.com',
+            phone='9876543210',
+            address='10 Marine Drive',
+            city='Mumbai',
+            state='Maharashtra',
+            pincode='400020',
+            subtotal=Decimal('25000.00'),
+            total_amount=Decimal('25000.00'),
+            payment_method='razorpay',
+            payment_status='failed',
+            status='pending',
+        )
+        Payment.objects.create(
+            order=failed_order,
+            razorpay_order_id='order_fail_001',
+            amount=Decimal('25000.00'),
+            status='failed',
+            failure_code='BAD_REQUEST_ERROR',
+            failure_description='Declined',
+        )
+
+        # Customer must get 403
+        self.client.force_authenticate(user=self.customer)
+        self.assertEqual(self.client.get('/api/admin/payments/').status_code, 403)
+        self.assertEqual(self.client.get('/api/admin/reports/').status_code, 403)
+
+        # Admin gets real PostgreSQL payments & analytics
+        self.client.force_authenticate(user=self.admin)
+        p_list = self.client.get('/api/admin/payments/')
+        self.assertEqual(p_list.status_code, 200)
+        self.assertEqual(p_list.data['count'], 2)
+
+        p_filtered = self.client.get('/api/admin/payments/?status=captured')
+        self.assertEqual(p_filtered.status_code, 200)
+        self.assertEqual(p_filtered.data['count'], 1)
+
+        p_analytics = self.client.get('/api/admin/payments/analytics/')
+        self.assertEqual(p_analytics.status_code, 200)
+        self.assertEqual(p_analytics.data['analytics']['successful_payments'], 1)
+        self.assertEqual(p_analytics.data['analytics']['failed_payments'], 1)
+        self.assertEqual(p_analytics.data['analytics']['total_successful_revenue'], 45000.0)
+
+        p_id = p_filtered.data['results'][0]['id']
+        p_detail = self.client.get(f'/api/admin/payments/{p_id}/')
+        self.assertEqual(p_detail.status_code, 200)
+        self.assertEqual(p_detail.data['payment']['razorpay_order_id'], 'order_test_001')
+
+        # Reports API
+        rep = self.client.get('/api/admin/reports/')
+        self.assertEqual(rep.status_code, 200)
+        self.assertEqual(rep.data['sales_report']['total_revenue'], 45000.0)
+        self.assertEqual(rep.data['sales_report']['paid_orders'], 1)
+        self.assertEqual(rep.data['customer_report']['total_customers'], 1)

@@ -17,6 +17,10 @@ from .views import (
     AdminCustomerListView,
     AdminCustomerDetailView,
     AdminInventoryListView,
+    AdminPaymentListView,
+    AdminPaymentDetailView,
+    AdminPaymentAnalyticsView,
+    AdminReportsView,
 )
 
 urlpatterns = [
@@ -51,4 +55,12 @@ urlpatterns = [
     # Inventory Management
     path('inventory/', AdminInventoryListView.as_view(), name='admin-inventory'),
     path('inventory/<int:pk>/', AdminProductStockUpdateView.as_view(), name='admin-inventory-update'),
+
+    # Payment Management
+    path('payments/', AdminPaymentListView.as_view(), name='admin-payment-list'),
+    path('payments/analytics/', AdminPaymentAnalyticsView.as_view(), name='admin-payment-analytics'),
+    path('payments/<int:pk>/', AdminPaymentDetailView.as_view(), name='admin-payment-detail'),
+
+    # Reports
+    path('reports/', AdminReportsView.as_view(), name='admin-reports'),
 ]

@@ -1,7 +1,5 @@
 
 from rest_framework.permissions import BasePermission
-
-
 class IsAdminOrStaff(BasePermission):
 
     message = "Only admin or staff can access this API."
@@ -9,7 +7,6 @@ class IsAdminOrStaff(BasePermission):
     def has_permission(self, request, view):
 
         user = request.user
-
         return bool(
             user
             and user.is_authenticated

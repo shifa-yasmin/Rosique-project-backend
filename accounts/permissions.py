@@ -1,7 +1,6 @@
 
 from rest_framework.permissions import BasePermission
 
-
 class IsCustomer(BasePermission):
 
     def has_permission(self, request, view):
@@ -9,7 +8,6 @@ class IsCustomer(BasePermission):
             request.user.is_authenticated
             and not request.user.is_staff
         )
-
 
 class IsAdmin(BasePermission):
 

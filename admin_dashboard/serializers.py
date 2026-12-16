@@ -2,13 +2,10 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
-
 from products.models import Category, Product
 from orders.models import Order, OrderItem, Payment
 
 User = get_user_model()
-
-
 class AdminLoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(
@@ -44,14 +41,11 @@ class AdminLoginSerializer(serializers.Serializer):
             'access': str(refresh.access_token),
         }
 
-
 class AdminLogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
-
 class AdminProfileSerializer(serializers.ModelSerializer):
     role = serializers.SerializerMethodField()
-
     class Meta:
         model = User
         fields = [
@@ -88,7 +82,6 @@ class AdminCategorySerializer(serializers.ModelSerializer):
         if not cleaned:
             raise serializers.ValidationError('Category name is required.')
         return cleaned
-
 
 class AdminProductSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
@@ -141,6 +134,38 @@ class AdminOrderItemSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class AdminPaymentSerializer(serializers.ModelSerializer):
+    order_number = serializers.CharField(source='order.order_id', read_only=True)
+    customer_name = serializers.CharField(source='order.full_name', read_only=True)
+    customer_email = serializers.EmailField(source='order.email', read_only=True)
+    payment_method = serializers.CharField(source='order.payment_method', read_only=True)
+    order_payment_status = serializers.CharField(source='order.payment_status', read_only=True)
+    order_status = serializers.CharField(source='order.status', read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = [
+            'id',
+            'order',
+            'order_number',
+            'customer_name',
+            'customer_email',
+            'payment_method',
+            'order_payment_status',
+            'order_status',
+            'razorpay_order_id',
+            'razorpay_payment_id',
+            'amount',
+            'currency',
+            'status',
+            'failure_code',
+            'failure_description',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = fields
+
+
 class AdminOrderSerializer(serializers.ModelSerializer):
     items = AdminOrderItemSerializer(many=True, read_only=True)
     customer_username = serializers.CharField(source='user.username', read_only=True)
@@ -171,6 +196,38 @@ class AdminOrderSerializer(serializers.ModelSerializer):
             'payment_status',
             'status',
             'stock_deducted',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = fields
+
+
+class AdminPaymentSerializer(serializers.ModelSerializer):
+    order_number = serializers.CharField(source='order.order_id', read_only=True)
+    customer_name = serializers.CharField(source='order.full_name', read_only=True)
+    customer_email = serializers.EmailField(source='order.email', read_only=True)
+    payment_method = serializers.CharField(source='order.payment_method', read_only=True)
+    order_payment_status = serializers.CharField(source='order.payment_status', read_only=True)
+    order_status = serializers.CharField(source='order.status', read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = [
+            'id',
+            'order',
+            'order_number',
+            'customer_name',
+            'customer_email',
+            'payment_method',
+            'order_payment_status',
+            'order_status',
+            'razorpay_order_id',
+            'razorpay_payment_id',
+            'amount',
+            'currency',
+            'status',
+            'failure_code',
+            'failure_description',
             'created_at',
             'updated_at',
         ]
